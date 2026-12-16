@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>회죽리 토공계획 3D</title>
+<meta name="claude:search" content="연료전지 발전소 부지(진천 광혜원 회죽리 12-34)의 토공 계획을 3D 지형으로 보여 주는 대화형 모델. 기종, 정지 방식, 계획고, 표토 제거, 기초 치환, 우수저류지를 바꾸면 절·성토 색상 지형, 횡단면, 토량 수지와 덤프 대수, 옹벽 구간이 바로 다시 계산된다. 정지계획 검토 도구, 절성토 히트맵, 토량계산서와 비슷하다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#151515,#ecebe6);--mute:light-dark(#5b5b56,#aaa9a1);--plane:light-dark(#d8d8d4,#262624);--rule:light-dark(#d0d0cb,#3a3a37);--soft:light-dark(#f1f1ee,#222220);--fill:light-dark(#2459a6,#82b2ec);--fill2:light-dark(#a8c6ea,#35567f);--cut:light-dark(#b8391b,#f28c67);--soil:light-dark(#a7835f,#8d6c4d);--grey:light-dark(#9d9d97,#6c6c66);--yel:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",Pretendard,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1400px;margin:0 auto}
+header.band{padding-bottom:18px}
+.kick{margin:0 0 10px;font-size:14px;color:var(--mute)}
+h1{margin:0;font-size:clamp(26px,3.3vw,44px);line-height:1.12;font-weight:700;letter-spacing:-0.01em;max-width:30em}
+h2{margin:0;font-size:clamp(20px,2.2vw,28px);line-height:1.15;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:22px;border-top:1px solid var(--ink)}
+.kpi{padding:12px 16px 4px 0}
+.kpi+.kpi{padding-left:16px;border-left:1px solid var(--rule)}
+.kpi b{display:block;font-size:clamp(24px,2.6vw,34px);line-height:1.1;font-weight:700}
+.kpi b small{font-size:.5em;font-weight:500;margin-left:2px}
+.kpi span{display:block;font-size:14px;color:var(--mute)}
+.kpi i{font-style:normal;display:block;font-size:14px}
+.kpi.hot{background:var(--soft)}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){padding-left:0;border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--rule)}}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+#view{position:relative;height:clamp(440px,70vh,820px);background:var(--plane);overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;padding:20px;text-align:center}
+#labs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;font-size:13px;line-height:1.25;padding:3px 7px;border-radius:5px;background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.lab.k{font-weight:700}
+.lab.w{background:#3b3a36;color:#fff}
+.lab.n{font-weight:700;font-size:15px}
+.vtop{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;pointer-events:none}
+.vtop>*{pointer-events:auto}
+.vbot{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.vbot>*{pointer-events:auto}
+.chip{min-height:36px;padding:5px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{display:flex;background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:3px;gap:3px}
+.stage button{min-height:40px;padding:4px 12px;border:0;border-radius:7px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.stage button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage button span{opacity:.6;margin-right:4px}
+.legend{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.2}
+.legend .bar{width:180px;height:10px;border-radius:3px;margin:5px 0 3px;background:linear-gradient(90deg,#701c0e,#b4361f,#e2724c,#f4ba9c,#ece9e1,#aac9e8,#5c91d0,#2558a6,#14326e)}
+.legend .t{display:flex;justify-content:space-between;color:var(--mute)}
+aside{border-left:1px solid var(--rule);padding:4px 20px 18px;max-height:clamp(440px,70vh,820px);overflow:auto}
+@media(max-width:1000px){aside{border-left:0;max-height:none;border-top:1px solid var(--rule)}}
+.grp{padding-block:12px;border-bottom:1px solid var(--rule)}
+.grp:last-child{border-bottom:0}
+.grp h3{font-size:13px;font-weight:700;margin:0 0 8px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 0;min-height:44px;padding:6px 10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button small{display:block;font-size:12px;opacity:.7}
+.rng{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;margin:8px 0 2px}
+.rng label{font-size:15px}
+.rng output{font-weight:700;font-size:15px}
+.rng input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--ink)}
+.rng[hidden]{display:none}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tog{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--ink)}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.warn{color:var(--cut)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:15px;font-weight:700}
+.sechead{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:10px}
+.sechead .rng{width:min(420px,100%);margin:0}
+.sechead .seg{width:auto}
+.mark{display:inline-block;width:14px;height:14px;background:var(--yel);border:1px solid #9a8a00;vertical-align:-1px;margin-right:6px}
+.scroll{overflow-x:auto}
+#svg{display:block;width:100%;height:330px;background:var(--bg);touch-action:pan-y}
+#svg text{font-family:inherit;font-size:13px;fill:var(--mute)}
+#svg .lbl{fill:var(--ink);font-size:13px;font-weight:700}
+#readout{min-height:24px;font-size:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700;border-bottom:1px solid var(--ink)}
+td.n{text-align:right;font-weight:700;white-space:nowrap;padding-right:14px}
+td.m{color:var(--mute);font-size:14px}
+tr.sum td{border-top:1px solid var(--ink);font-weight:700}
+.bars{display:grid;gap:14px;margin-top:14px}
+.bl{font-size:14px;display:flex;justify-content:space-between;gap:10px;margin-bottom:4px}
+.bl b{font-weight:700}
+.track{display:flex;height:22px;background:var(--soft);border-radius:3px;overflow:hidden}
+.track span{display:block;height:100%}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:4px}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:0}
+.cmp .bl.cur b,.cmp .bl.cur span{color:var(--ink)}
+.cmp .bl span{color:var(--mute)}
+ul.lst{margin:8px 0 0;padding-left:20px}
+ul.lst li{margin:4px 0}
+ol.lst{margin:8px 0 0;padding-left:22px}
+ol.lst li{margin:5px 0}
+.src{font-size:13px;color:var(--mute);margin-top:18px;border-top:1px solid var(--rule);padding-top:12px}
+.alt{background:var(--soft)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-weight:400;font-size:13px}.stack td:empty{display:none}.stage button{padding:4px 8px}.legend .bar{width:130px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <p class="kick">진천 광혜원 회죽리 12-34 · 연료전지 분묘 회피안 · 토공 개략 (측량 전, 현황 지반고는 가정값)</p>
+  <h1 id="head">토공량을 계산하는 중입니다</h1>
+  <div class="kpis" id="kpis"></div>
+ </div>
+</header>
+
+<div class="main">
+ <div id="view">
+  <div id="msg">3D 모델을 불러오는 중입니다…</div>
+  <div id="labs"></div>
+  <div class="vtop">
+   <button class="chip" data-cam="bird" aria-pressed="true">조감</button>
+   <button class="chip" data-cam="top" aria-pressed="false">평면</button>
+   <button class="chip" data-cam="south" aria-pressed="false">남측</button>
+   <button class="chip" data-cam="east" aria-pressed="false">도로측</button>
+  </div>
+  <div class="vbot">
+   <div class="stage" id="stage" role="group" aria-label="공사 단계">
+    <button data-v="0"><span>1</span>현황</button>
+    <button data-v="1"><span>2</span>표토 제거</button>
+    <button data-v="2"><span>3</span>절·성토</button>
+    <button data-v="3"><span>4</span>설비 설치</button>
+   </div>
+   <div class="legend" id="legend">절·성토 깊이 (표토 제거 후 기준)
+    <div class="bar"></div>
+    <div class="t"><span>절토 2.4m</span><span>0</span><span>성토 2.4m</span></div>
+   </div>
+  </div>
+ </div>
+ <aside id="panel">
+  <div class="grp">
+   <h3>프리셋</h3>
+   <div class="seg" id="presets">
+    <button data-p="road">도로고 맞춤</button>
+    <button data-p="two">2단 절충</button>
+    <button data-p="min">성토 최소</button>
+   </div>
+   <div class="row"><button class="chip" id="undo">되돌리기</button><button class="chip" id="reset">처음 값으로</button></div>
+  </div>
+  <div class="grp">
+   <h3>배치 기종</h3>
+   <div class="seg" data-k="eq">
+    <button data-v="bloom">블룸 9.90MW<small>330kW × 30대</small></button>
+    <button data-v="hd">HD 9.46MW<small>249kW × 38기</small></button>
+   </div>
+  </div>
+  <div class="grp">
+   <h3>정지 방식과 계획고 (기준 ±0.00 = 진광로 노면)</h3>
+   <div class="seg" data-k="mode">
+    <button data-v="single">단일 평탄</button>
+    <button data-v="two">2단 (구내도로에서 단차)</button>
+   </div>
+   <div class="rng"><label for="fhN" id="fhNl">계획고 (북단)</label><output id="fhNo"></output><input type="range" id="fhN" min="-1.5" max="0.5" step="0.05"></div>
+   <div class="rng" id="fhSw"><label for="fhS">남측 단 계획고</label><output id="fhSo"></output><input type="range" id="fhS" min="-1.8" max="0.3" step="0.05"></div>
+   <div class="rng"><label for="grade">정지 구배 (남쪽으로 낮아짐)</label><output id="gradeo"></output><input type="range" id="grade" min="0" max="2" step="0.1"></div>
+   <p class="note" id="rampNote"></p>
+  </div>
+  <div class="grp">
+   <h3>지반 처리</h3>
+   <div class="rng"><label for="strip">표토(논 경작토) 제거</label><output id="stripo"></output><input type="range" id="strip" min="0" max="0.6" step="0.05"></div>
+   <div class="rng"><label for="rep">기초 하부 양질토 치환</label><output id="repo"></output><input type="range" id="rep" min="0" max="1.2" step="0.1"></div>
+   <div class="rng" id="pondw"><label for="pond">우수저류지 깊이 (남측 여유부)</label><output id="pondo"></output><input type="range" id="pond" min="0" max="2.5" step="0.1"></div>
+   <p class="note" id="pondNote"></p>
+  </div>
+  <div class="grp">
+   <h3>현황 지반고 (가정, 측량 후 교체)</h3>
+   <div class="rng"><label for="egN">논 지반고 · 북단</label><output id="egNo"></output><input type="range" id="egN" min="-2.5" max="0" step="0.05"></div>
+   <div class="rng"><label for="egS">논 지반고 · 남단</label><output id="egSo"></output><input type="range" id="egS" min="-3" max="0" step="0.05"></div>
+  </div>
+  <div class="grp">
+   <details>
+    <summary>토량 환산 기준</summary>
+    <div class="rng"><label for="C">다짐 환산계수 C</label><output id="Co"></output><input type="range" id="C" min="0.8" max="1" step="0.01"></div>
+    <div class="rng"><label for="Lf">흐트러짐 계수 L</label><output id="Lfo"></output><input type="range" id="Lf" min="1" max="1.4" step="0.01"></div>
+    <div class="rng"><label for="use">절토 유용률 (성토 재사용)</label><output id="useo"></output><input type="range" id="use" min="0" max="100" step="5"></div>
+    <p class="note">15톤 덤프 1대 = 본바닥 8.3㎥ (단위중량 1.8t/㎥ 가정)</p>
+   </details>
+  </div>
+  <div class="grp">
+   <h3>보기</h3>
+   <div class="rng"><label for="ve">수직 과장</label><output id="veo"></output><input type="range" id="ve" min="1" max="6" step="0.5"></div>
+   <label class="tog"><input type="checkbox" id="heat">절·성토 색상</label>
+   <label class="tog"><input type="checkbox" id="ghost">현황 지반 격자 겹쳐 보기</label>
+   <label class="tog"><input type="checkbox" id="sec">단면선 표시 (지형을 눌러 위치 지정)</label>
+   <label class="tog"><input type="checkbox" id="labels">이름표</label>
+  </div>
+ </aside>
+</div>
+
+<section class="band" id="secband">
+ <div class="wrap">
+  <div class="sechead">
+   <h2><span class="mark"></span><span id="secTitle">횡단면</span></h2>
+   <div class="seg" data-k="secDir">
+    <button data-v="ew">동서 횡단</button>
+    <button data-v="ns">남북 종단</button>
+   </div>
+   <div class="rng"><label for="secPos" id="secPosl">단면 위치</label><output id="secPoso"></output><input type="range" id="secPos" min="15" max="139" step="0.5"></div>
+  </div>
+  <p class="note" id="secNote" style="margin:0 0 6px"></p>
+  <div class="scroll"><svg id="svg" role="img" aria-label="토공 단면도"></svg></div>
+  <p id="readout" class="note">단면 위에 손가락이나 커서를 올리면 그 지점의 현황·계획 높이가 보입니다.</p>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap cols">
+  <div>
+   <h2 id="volHead">토량 집계</h2>
+   <table class="stack" id="vtab">
+    <thead><tr><th>항목</th><th>수량</th><th>산정 근거</th></tr></thead>
+    <tbody></tbody>
+   </table>
+  </div>
+  <div>
+   <h2>토량 수지</h2>
+   <div class="bars" id="bal"></div>
+   <h2 style="margin-top:34px">방안 비교 (지금 설정 기준)</h2>
+   <div class="bars cmp" id="cmp"></div>
+   <p class="note">막대는 순 반입토(본바닥). 기종·정지 방식만 바꾸고 나머지 값은 같게 계산했습니다.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap cols">
+  <div>
+   <h2>계산에 쓴 가정</h2>
+   <ul class="lst">
+    <li><b>배치와 경계</b>: 분묘 회피안 개략 배치(블룸 9.90MW 2026.11.23, HD 9.46MW 2026.11.27)를 그대로 썼습니다. 경계는 사업팀 스케치를 필지 면적에 비례 환산한 값(±10%)으로 면적 약 4,485㎡, 울타리는 경계에서 1.5m 안쪽(약 4,024㎡)입니다.</li>
+    <li><b>기준고</b>: ±0.00은 출입구 앞 진광로 노면입니다(가정). 절대표고(EL.)가 아닙니다.</li>
+    <li><b>현황 지반</b>: 측량 자료가 없어 논 네 배미가 북쪽에서 남쪽으로 낮아진다고 보았습니다(지금 북단 <span id="aN"></span>, 남단 <span id="aS"></span>, 논둑 높이 0.2m). 서측 수목지·분묘 구역은 경계 밖에서 높아지게만 그렸습니다.</li>
+    <li><b>진광로</b>: 위치·폭(20m)·노면고는 개략입니다. 출입구에서 노면까지 진입로 길이(블룸 4.2m, HD 5.0m)는 이 가정에서 나온 값입니다.</li>
+    <li><b>경계 처리</b>: 경계와 울타리 사이 1.5m 안에 1:1.5 법면을 둡니다. 높이 차가 1.0m를 넘어 법면이 들어가지 않는 구간은 옹벽으로 셉니다.</li>
+    <li><b>우수저류지</b>: 블룸안 남측 여유부(울타리에서 1m 안쪽, 약 833㎡)에 사면 1:2로 팝니다. HD안은 여유부가 없어 지하 저류조 등을 따로 봐야 합니다.</li>
+    <li><b>기초 치환</b>: 블룸은 연료전지 기초·WDM·전기설비·제어동, HD는 모듈(1기 32.7t)·탈황기·전기설비 바닥 면적에 사방 0.5m를 더한 범위입니다.</li>
+    <li><b>계산 방법</b>: 0.5m 격자(격자점 1개 = 0.25㎡) 점고법. 진입로 성토를 포함합니다.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>가정을 실제 값으로 바꾸는 순서</h2>
+   <ol class="lst">
+    <li><b>현황·경계 측량</b>: 논 지반고와 경계를 실측값으로 바꾸면 토량 편차(지금 ±30% 이상 가능)가 가장 크게 줄어듭니다.</li>
+    <li><b>진광로 노면고와 진입 협의</b>: 기준고와 진입로 길이가 정해져야 계획고를 확정할 수 있습니다. 필지 일부가 도로구역이라 도로관리청 진입 허가가 함께 필요합니다.</li>
+    <li><b>지반조사</b>: 논 연약층 두께를 확인해 치환 깊이를 정합니다. HD안은 모듈 하중 때문에 더 중요합니다.</li>
+    <li><b>배수·저류 계획</b>: 우수 유출량을 산정해 저류지 깊이·면적을 맞춥니다.</li>
+   </ol>
+   <p class="src">출처: 회죽리 12-34 연료전지 부지 검토 결과 보고 v2(2026.11.27), 분묘 회피안 개략 배치 layout.json(2026.11.23)·hd_final.json(2026.11.27), 부지 조회 원자료(토지이음·항공사진 판독, 2026.11.23). 화면의 진광로·수목지 위치는 개략이며 지도가 아닙니다.</p>
+  </div>
+ </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const D={"poly":[[119.5,13.01],[112.27,14.94],[111.31,15.9],[104.56,15.9],[104.08,15.42],[101.67,15.9],[102.15,17.83],[101.67,18.31],[101.67,19.27],[100.22,22.65],[100.22,24.09],[99.74,24.57],[99.74,27.46],[99.26,27.95],[99.26,30.84],[98.78,31.32],[98.3,37.58],[97.81,38.07],[97.33,42.4],[96.37,43.85],[96.37,45.29],[95.41,46.74],[95.41,48.19],[94.92,48.67],[94.92,50.59],[96.37,53.0],[96.85,53.0],[104.56,60.71],[105.53,62.64],[105.04,73.24],[104.56,73.72],[104.56,76.61],[104.08,77.1],[104.08,79.5],[103.6,79.99],[103.6,81.91],[103.12,82.4],[103.12,92.03],[102.63,92.52],[102.63,96.37],[102.15,96.85],[101.19,102.15],[100.71,102.63],[100.71,103.6],[99.74,105.53],[99.74,106.97],[98.78,108.9],[98.78,110.34],[98.3,110.83],[97.33,118.53],[97.81,119.02],[97.81,121.91],[98.3,122.39],[98.3,123.83],[98.78,124.32],[98.78,125.76],[99.26,126.24],[100.22,131.06],[104.08,137.33],[106.49,139.74],[108.42,140.7],[109.38,140.7],[109.86,140.22],[110.83,140.7],[115.16,134.44],[117.57,132.03],[120.46,127.69],[122.39,125.76],[127.21,118.53],[131.06,110.34],[136.36,104.08],[136.36,102.63],[136.84,102.15],[136.84,100.71],[137.33,100.22],[137.33,98.78],[138.29,96.37],[138.29,94.44],[139.25,92.03],[139.74,86.73],[140.22,86.25],[140.22,82.4],[140.7,81.91],[141.18,74.69],[141.66,74.2],[143.11,68.9],[144.07,67.46],[144.56,65.05],[146.0,62.64],[146.0,61.68],[147.93,57.82],[147.93,56.38],[149.37,52.52],[149.37,49.63],[149.85,49.15],[149.37,43.37],[148.89,42.88],[148.41,40.48],[145.52,35.66],[143.59,33.73],[141.18,32.28],[137.33,28.43],[137.33,27.95],[129.13,17.83],[128.65,17.83],[126.73,15.9],[122.87,13.97],[119.98,13.49]],"fence":[[97.22,51.5],[97.47,51.5],[105.79,59.82],[107.04,62.32],[106.52,73.89],[106.06,74.34],[106.06,77.24],[105.58,77.72],[105.58,80.13],[105.1,80.61],[105.1,82.53],[104.62,83.02],[104.62,92.65],[104.13,93.14],[104.13,96.99],[103.54,97.58],[102.58,102.88],[102.21,103.26],[102.21,103.95],[101.24,105.88],[101.24,107.32],[100.28,109.25],[100.28,110.96],[99.72,111.52],[98.91,117.99],[99.31,118.4],[99.31,121.29],[99.8,121.77],[99.8,123.21],[100.28,123.7],[100.28,125.14],[100.64,125.5],[101.64,130.51],[105.26,136.39],[107.38,138.5],[108.76,139.2],[109.57,138.39],[110.33,138.78],[114.01,133.47],[116.41,131.07],[119.3,126.73],[121.22,124.81],[125.9,117.8],[129.79,109.53],[134.86,103.53],[134.86,102.01],[135.34,101.53],[135.34,100.08],[135.83,99.6],[135.83,98.49],[136.79,96.08],[136.79,94.15],[137.78,91.68],[138.29,86.06],[138.72,85.63],[138.72,81.77],[139.24,81.25],[139.72,74.02],[140.32,73.43],[141.73,68.27],[142.66,66.87],[143.14,64.5],[144.5,62.22],[144.5,61.32],[146.43,57.47],[146.43,56.1],[147.87,52.25],[147.87,49.01],[148.3,48.58],[147.92,44.04],[147.51,43.63],[146.99,41.02],[144.33,36.59],[142.66,34.92],[140.25,33.48],[135.83,29.05],[135.83,28.48],[128.42,19.33],[128.03,19.33],[125.84,17.13],[122.4,15.42],[119.26,14.89],[119.05,14.68],[113.05,16.28],[111.93,17.4],[103.94,17.4],[103.59,17.05],[103.51,17.06],[103.81,18.29],[103.17,18.93],[103.17,19.58],[101.72,22.95],[101.72,24.71],[101.24,25.2],[101.24,28.09],[100.76,28.57],[100.76,31.46],[100.23,31.99],[99.75,38.25],[99.25,38.75],[98.78,42.93],[97.87,44.3],[97.87,45.75],[96.91,47.19],[96.91,48.81],[96.42,49.29],[96.42,50.18]],"bloom":{"items":[["pad","N1",112.11,42.31,114.71,62.33,4],["wdm","WDM",112.19,36.79,114.63,40.81,0],["pad","N2",117.75,42.31,120.35,62.33,4],["wdm","WDM",117.83,36.79,120.27,40.81,0],["pad","N3",123.39,42.31,125.99,62.33,4],["wdm","WDM",123.47,36.79,125.91,40.81,0],["pad","N4",129.03,42.31,131.63,62.33,4],["wdm","WDM",129.11,36.79,131.55,40.81,0],["pad","S1",111.91,69.33,114.51,89.35,4],["wdm","WDM",111.99,90.85,114.43,94.87,0],["pad","S2",117.55,69.33,120.15,89.35,4],["wdm","WDM",117.63,90.85,120.07,94.87,0],["pad","S3",123.19,69.33,125.79,89.35,4],["wdm","WDM",123.27,90.85,125.71,94.87,0],["pad","S4",128.83,69.33,131.43,79.34,2],["wdm","WDM",128.91,80.84,131.35,84.86,0],["elec","옥외 전기설비",135.67,36.83,141.67,59.33,0],["gov1","1차정압기",135.67,60.33,141.32,61.98,0],["gov2","2차정압기",113.67,30.83,114.77,34.58,0],["gov2","2차정압기",119.31,30.83,120.41,34.58,0],["gov2","2차정압기",124.95,30.83,126.05,34.58,0],["gov2","2차정압기",135.27,77.83,136.37,81.58,0],["bldg","제어동",134.57,68.83,137.57,75.33,0],["park","주차",109.17,62.83,114.17,68.33,0]],"road":[[109.17,63.83],[109.17,67.83],[142.02,67.83],[142.66,66.87],[143.14,64.5],[143.54,63.83]],"gate":[143.13,65.83],"roadY":65.83,"pondY":98.5},"hd":{"items":[["mod","HD 모듈",103.97,26.33,106.07,36.83,1],["mod","HD 모듈",103.97,41.03,106.07,51.53,1],["mod","HD 모듈",103.97,105.08,106.07,115.58,1],["mod","HD 모듈",103.97,119.78,106.07,130.28,1],["mod","HD 모듈",109.57,19.93,111.67,30.43,1],["mod","HD 모듈",109.57,34.63,111.67,45.13,1],["mod","HD 모듈",109.57,45.13,111.67,55.63,1],["mod","HD 모듈",109.57,59.83,111.67,70.33,1],["mod","HD 모듈",109.57,79.93,111.67,90.43,1],["mod","HD 모듈",109.57,94.63,111.67,105.13,1],["mod","HD 모듈",109.57,105.13,111.67,115.63,1],["mod","HD 모듈",109.57,119.83,111.67,130.33,1],["mod","HD 모듈",113.17,19.68,115.27,30.18,1],["mod","HD 모듈",113.17,34.38,115.27,44.88,1],["mod","HD 모듈",113.17,44.88,115.27,55.38,1],["mod","HD 모듈",113.17,59.58,115.27,70.08,1],["mod","HD 모듈",113.17,77.83,115.27,88.33,1],["mod","HD 모듈",113.17,92.53,115.27,103.03,1],["mod","HD 모듈",113.17,103.03,115.27,113.53,1],["mod","HD 모듈",113.17,117.73,115.27,128.23,1],["mod","HD 모듈",118.77,18.78,120.87,29.28,1],["mod","HD 모듈",118.77,33.48,120.87,43.98,1],["mod","HD 모듈",118.77,43.98,120.87,54.48,1],["mod","HD 모듈",118.77,58.68,120.87,69.18,1],["mod","HD 모듈",118.77,86.73,120.87,97.23,1],["mod","HD 모듈",118.77,101.43,120.87,111.93,1],["mod","HD 모듈",122.37,19.53,124.47,30.03,1],["mod","HD 모듈",122.37,34.23,124.47,44.73,1],["mod","HD 모듈",122.37,44.73,124.47,55.23,1],["mod","HD 모듈",122.37,59.43,124.47,69.93,1],["mod","HD 모듈",122.37,83.93,124.47,94.43,1],["mod","HD 모듈",122.37,98.63,124.47,109.13,1],["mod","HD 모듈",127.97,35.03,130.07,45.53,1],["mod","HD 모듈",127.97,49.73,130.07,60.23,1],["mod","HD 모듈",131.57,37.28,133.67,47.78,1],["mod","HD 모듈",131.57,51.98,133.67,62.48,1],["mod","HD 모듈",137.17,39.93,139.27,50.43,1],["mod","HD 모듈",137.17,54.63,139.27,65.13,1],["des","탈황기",103.62,37.53,106.42,40.33,0],["des","탈황기",103.62,116.28,106.42,119.08,0],["des","탈황기",109.22,31.13,112.02,33.93,0],["des","탈황기",109.22,56.33,112.02,59.13,0],["des","탈황기",109.22,91.13,112.02,93.93,0],["des","탈황기",109.22,116.33,112.02,119.13,0],["des","탈황기",112.82,30.88,115.62,33.68,0],["des","탈황기",112.82,56.08,115.62,58.88,0],["des","탈황기",112.82,89.03,115.62,91.83,0],["des","탈황기",112.82,114.23,115.62,117.03,0],["des","탈황기",118.42,29.98,121.22,32.78,0],["des","탈황기",118.42,55.18,121.22,57.98,0],["des","탈황기",118.42,97.93,121.22,100.73,0],["des","탈황기",122.02,30.73,124.82,33.53,0],["des","탈황기",122.02,55.93,124.82,58.73,0],["des","탈황기",122.02,95.13,124.82,97.93,0],["des","탈황기",127.62,46.23,130.42,49.03,0],["des","탈황기",131.22,48.48,134.02,51.28,0],["des","탈황기",136.82,51.13,139.62,53.93,0],["bop","TR·배전반·정압기·제어실",126.37,76.83,132.87,102.83,0],["park","주차",107.06,71.33,112.06,76.33,0]],"road":[[139.6,75.83],[139.72,74.02],[140.32,73.43],[140.75,71.83],[106.61,71.83],[106.52,73.89],[106.06,74.34],[106.06,75.83]],"gate":[140.32,73.83],"roadY":73.83,"pondY":null}};
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const OX=122,OY=77,BAND=1.5,TRUCK=8.33;
+const RU=[-0.2471,0.969],RN=[0.969,0.2471],R0=[151.5,50],RW=20;
+const TB=[46,78,110];
+const DEF={eq:'bloom',mode:'single',fhN:0,fhS:-0.6,grade:0.5,strip:0.3,rep:0.5,pond:1.5,egN:-1,egS:-1.9,C:0.9,Lf:1.25,use:70,ve:3,stage:3,heat:true,ghost:false,labels:true,sec:true,secDir:'ew',secPos:80};
+const PRE={road:{mode:'single',fhN:0},two:{mode:'two',fhN:0,fhS:-0.6},min:{mode:'single',fhN:-0.7}};
+const KEY='hoejuk-earthwork-v1';
+let P=Object.assign({},DEF);
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')for(const k in DEF)if(k in s&&typeof s[k]===typeof DEF[k])P[k]=s[k];}catch(e){}
+const hist=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}};
+const fmt=v=>Math.round(v).toLocaleString('ko-KR');
+const f10=v=>(Math.round(v/10)*10).toLocaleString('ko-KR');
+const fz=v=>{const a=Math.abs(v)<0.005?0:v;return (a>0?'+':a<0?'−':'±')+Math.abs(a).toFixed(2);};
+const ss=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
+
+/* ---------- 부지 형상 ---------- */
+const PL=D.poly,PN=PL.length;
+let PXa=1e9,PXb=-1e9,PYa=1e9,PYb=-1e9;
+for(const [x,y] of PL){PXa=Math.min(PXa,x);PXb=Math.max(PXb,x);PYa=Math.min(PYa,y);PYb=Math.max(PYb,y);}
+function inPoly(x,y){let ins=false;for(let a=0,b=PN-1;a<PN;b=a++){const ay=PL[a][1],by=PL[b][1];if((ay>y)!==(by>y)&&x<(PL[b][0]-PL[a][0])*(y-ay)/(by-ay)+PL[a][0])ins=!ins;}return ins;}
+function bInfo(x,y){
+ let best=1e18,qx=0,qy=0,ins=false;
+ for(let a=0,b=PN-1;a<PN;b=a++){
+  const ax=PL[a][0],ay=PL[a][1],bx=PL[b][0],by=PL[b][1];
+  if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)ins=!ins;
+  const ex=bx-ax,ey=by-ay,L2=ex*ex+ey*ey;let t=L2?((x-ax)*ex+(y-ay)*ey)/L2:0;t=t<0?0:t>1?1:t;
+  const px=ax+t*ex,py=ay+t*ey,d2=(x-px)*(x-px)+(y-py)*(y-py);
+  if(d2<best){best=d2;qx=px;qy=py;}
+ }
+ const d=Math.sqrt(best);let ix=x,iy=y;
+ if(ins&&d<BAND&&d>1e-6){ix=qx+(x-qx)/d*BAND;iy=qy+(y-qy)/d*BAND;}
+ return {d:ins?d:-d,qx,qy,ix,iy};
+}
+// 서측 경계 x (수목지 높이 계산용)
+const XWT=[];
+for(let j=0;j<=180;j++){const y=Math.min(PYb-0.3,Math.max(PYa+0.3,j-10));let m=1e9;
+ for(let a=0,b=PN-1;a<PN;b=a++){const ay=PL[a][1],by=PL[b][1];if((ay>y)!==(by>y)){const xi=PL[a][0]+(y-ay)*(PL[b][0]-PL[a][0])/(by-ay);if(xi<m)m=xi;}}
+ XWT.push(m);}
+const XW=y=>{const t=Math.min(180,Math.max(0,y+10)),j=Math.floor(t),f=t-j;return XWT[j]+(XWT[Math.min(180,j+1)]-XWT[j])*f;};
+function mound(x,y){const w=XW(y)-x;if(w<=1)return 0;const m=2.2*ss(1,24,w)*ss(12,30,y)*ss(146,126,y);return m*(1+0.12*Math.sin(x*0.31)*Math.sin(y*0.23));}
+function egAt(x,y,p){
+ const off=0.1*(x-122);let k=0;for(const b of TB)if(y>b+off)k++;
+ const lv=i=>p.egN+(p.egS-p.egN)*i/3;
+ let z=lv(k);
+ for(let i=0;i<3;i++){if(Math.abs(y-TB[i]-off)<0.35){z=Math.max(lv(i),lv(i+1))+0.2;break;}}
+ z+=mound(x,y);
+ const s=(x-R0[0])*RN[0]+(y-R0[1])*RN[1];
+ const r=s<0?s/1.5:(s>RW?-(s-RW)/1.5:0);
+ return z>r?z:r;
+}
+
+/* ---------- 배치 ---------- */
+const LAY={};
+for(const k of ['bloom','hd']){const d=D[k],g=d.gate,sG=(g[0]-R0[0])*RN[0]+(g[1]-R0[1])*RN[1];LAY[k]=Object.assign({},d,{aLen:-sG});}
+const HEAVY={bloom:['pad','wdm','elec','gov1','bldg'],hd:['mod','des','bop']};
+
+function fgYard(y,S){
+ const p=S.P,g=p.grade/100,ys=S.L.roadY,n=p.fhN-g*(y-13);
+ if(p.mode!=='two'||y<=ys-3)return n;
+ if(y>=ys+3)return p.fhS-g*(y-(ys+3));
+ const nA=p.fhN-g*(ys-3-13),t=(y-(ys-3))/6;return nA+(p.fhS-nA)*t;
+}
+function apronAt(x,y,S){
+ const g=S.L.gate,dx=x-g[0],dy=y-g[1],a=dx*RN[0]+dy*RN[1],b=dx*RU[0]+dy*RU[1];
+ if(a<-0.25||a>S.L.aLen||b<-3.5||b>3.5)return null;
+ const z0=fgYard(g[1],S);return z0+(0-z0)*Math.max(0,a)/S.L.aLen;
+}
+function pondDepth(y,d,S){const L=S.L,p=S.P;if(!L.pondY||p.pond<=0)return 0;const dd=Math.min(d-BAND-1,y-L.pondY);return dd<=0?0:Math.min(p.pond,dd/2);}
+function designAt(x,y,d,qx,qy,ix,iy,S){
+ if(d>=BAND)return fgYard(y,S)-pondDepth(y,d,S);
+ const fF=fgYard(iy,S),eB=egAt(qx,qy,S.P),dl=fF-eB;
+ if(Math.abs(dl)>1)return fF;
+ return eB+dl*(d/BAND);
+}
+const ctx=(p,k)=>({P:p,L:LAY[k||p.eq],k:k||p.eq});
+
+/* ---------- 격자 ---------- */
+const h=0.5,X0=58,Y0=-8,NX=257,NY=341,N=NX*NY;
+const GX=new Float32Array(N),GY=new Float32Array(N),DB=new Float32Array(N).fill(-99),QX=new Float32Array(N),QY=new Float32Array(N),IX=new Float32Array(N),IY=new Float32Array(N);
+const CAND=[];
+for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){
+ const k=j*NX+i,x=X0+i*h,y=Y0+j*h;GX[k]=x;GY[k]=y;
+ if(x<PXa-14||x>PXb+14||y<PYa-14||y>PYb+14)continue;
+ const b=bInfo(x,y);DB[k]=b.d;QX[k]=b.qx;QY[k]=b.qy;IX[k]=b.ix;IY[k]=b.iy;CAND.push(k);
+}
+const PM={};
+for(const k of ['bloom','hd']){
+ const m=new Uint8Array(N);
+ for(const it of D[k].items){if(!HEAVY[k].includes(it[0]))continue;
+  const x0=it[2]-0.5,y0=it[3]-0.5,x1=it[4]+0.5,y1=it[5]+0.5;
+  for(let j=Math.max(0,Math.floor((y0-Y0)/h));j<=Math.min(NY-1,Math.ceil((y1-Y0)/h));j++)for(let i=Math.max(0,Math.floor((x0-X0)/h));i<=Math.min(NX-1,Math.ceil((x1-X0)/h));i++){const x=X0+i*h,y=Y0+j*h;if(x>=x0&&x<=x1&&y>=y0&&y<=y1)m[j*NX+i]=1;}}
+ PM[k]=m;
+}
+// 경계 표본 (옹벽·법면 판정)
+const BS=[];
+for(let a=0;a<PN;a++){
+ const A=PL[a],B=PL[(a+1)%PN],ex=B[0]-A[0],ey=B[1]-A[1],Ln=Math.hypot(ex,ey);if(Ln<1e-6)continue;
+ const n=Math.max(1,Math.round(Ln));let nx=-ey/Ln,ny=ex/Ln;
+ if(!inPoly(A[0]+ex/2+nx*0.2,A[1]+ey/2+ny*0.2)){nx=-nx;ny=-ny;}
+ for(let s=0;s<n;s++){const t=(s+0.5)/n;BS.push({qx:A[0]+ex*t,qy:A[1]+ey*t,nx,ny,len:Ln/n,tx:ex/Ln,ty:ey/Ln});}
+}
+function bound(S){
+ let wall=0,wmax=0,slope=0,wx=0,wy=0;const segs=[];
+ for(const b of BS){
+  if(apronAt(b.qx,b.qy,S)!==null||apronAt(b.qx+b.nx*BAND,b.qy+b.ny*BAND,S)!==null)continue;
+  const fF=fgYard(b.qy+b.ny*BAND,S),eB=egAt(b.qx,b.qy,S.P),ad=Math.abs(fF-eB);
+  if(ad>1){wall+=b.len;wmax=Math.max(wmax,ad);wx+=b.qx*b.len;wy+=b.qy*b.len;segs.push({b,fF,eB});}
+  else if(ad>0.02)slope+=Math.hypot(BAND,ad)*b.len;
+ }
+ return {wall,wmax,slope,segs,wc:wall?[wx/wall,wy/wall]:null};
+}
+
+/* ---------- 토량 계산 ---------- */
+const EG=new Float32Array(N),TER=new Uint8Array(N),RID=new Uint8Array(N),CTX=new Float32Array(N*3);
+const ST=new Float32Array(N),DS=new Float32Array(N),KIND=new Uint8Array(N),FLAG=new Uint8Array(N);
+let egKey='';
+function calcEG(){
+ const key=P.egN+'/'+P.egS;if(key===egKey)return false;egKey=key;
+ for(let i=0;i<N;i++){
+  const x=GX[i],y=GY[i];EG[i]=egAt(x,y,P);
+  const off=0.1*(x-122);let k=0,rd=0;for(let t=0;t<3;t++){if(y>TB[t]+off)k++;if(Math.abs(y-TB[t]-off)<0.35)rd=1;}
+  TER[i]=k;RID[i]=rd;
+  const s=(x-R0[0])*RN[0]+(y-R0[1])*RN[1],m=mound(x,y);let c;
+  if(s>=0&&s<=RW)c=[0.33,0.34,0.36];
+  else if(s>-6&&s<RW+6&&EG[i]>P.egN+(P.egS-P.egN)*k/3+0.05)c=[0.56,0.62,0.44];
+  else if(m>0.25){const t=Math.min(1,m/1.6);c=[0.62-0.2*t,0.62-0.12*t,0.48-0.17*t];}
+  else{const v=k%2?0.03:0;c=rd?[0.58,0.53,0.40]:[0.77+v,0.74+v,0.6+v];}
+  CTX[i*3]=c[0];CTX[i*3+1]=c[1];CTX[i*3+2]=c[2];
+ }
+ return true;
+}
+function compute(S,full){
+ const p=S.P,L=S.L,A=h*h,pm=PM[S.k];
+ let strip=0,cut=0,pcut=0,fill=0,rep=0,area=0,parea=0,fmax=0,fsum=0,fa=0,cmax=0,pvol=0;
+ for(const i of CAND){
+  const x=GX[i],y=GY[i],d=DB[i],ap=d<BAND?apronAt(x,y,S):null,ins=d>=0;
+  if(!ins&&ap===null){if(full)KIND[i]=0;continue;}
+  const st=EG[i]-p.strip;
+  const ds=ap!==null?ap:designAt(x,y,d,QX[i],QY[i],IX[i],IY[i],S);
+  const pd=d>=BAND?pondDepth(y,d,S):0,dz=ds-st,pond=pd>0;pvol+=pd*A;
+  area+=A;strip+=p.strip*A;
+  if(dz>0){fill+=dz*A;fsum+=dz*A;fa+=A;if(dz>fmax)fmax=dz;}
+  else{if(pond)pcut-=dz*A;else cut-=dz*A;if(-dz>cmax)cmax=-dz;}
+  if(pm[i]){rep+=p.rep*A;parea+=A;}
+  if(full){KIND[i]=ins?1:2;ST[i]=st;DS[i]=ds;FLAG[i]=pond?3:ap!==null?2:d<BAND?1:0;}
+ }
+ const bd=bound(S),u=p.use/100;
+ const need=(fill+rep)/p.C,reuse=Math.min(need,(cut+pcut)*u),imp=need-reuse,surplus=cut+pcut-reuse,disp=strip+rep+surplus;
+ const gz=fgYard(L.gate[1],S);
+ return Object.assign({pvol,strip,cut,pcut,fill,rep,area,parea,fmax,favg:fa?fsum/fa:0,cmax,need,reuse,imp,surplus,disp,tImp:Math.ceil(imp/TRUCK),tDisp:Math.ceil(disp/TRUCK),gz,ramp:Math.abs(gz)/L.aLen*100},bd);
+}
+
+/* ---------- 화면 문구 ---------- */
+const dirWord=(x,y)=>{const a=Math.atan2(77-y,x-122)*180/Math.PI;return ['동','북동','북','북서','서','남서','남','남동'][((Math.round(a/45)%8)+8)%8];};
+function texts(R){
+ const head=$('#head');
+ let s=`순 반입토 약 ${f10(R.imp)}㎥, 15톤 덤프 약 ${fmt(R.tImp)}대가 필요합니다`;
+ s+=R.wall>0.5?` · ${dirWord(...R.wc)}측 경계 약 ${fmt(R.wall)}m는 옹벽이 있어야 합니다`:' · 경계는 모두 1:1.5 법면으로 처리됩니다';
+ head.textContent=s;
+ const K=[
+  ['성토 (치환 포함)',f10(R.fill+R.rep),'㎥',`평균 ${R.favg.toFixed(2)}m · 최대 ${R.fmax.toFixed(2)}m`],
+  ['순 반입토 (본바닥)',f10(R.imp),'㎥',`15톤 덤프 약 ${fmt(R.tImp)}대`],
+  ['사토 (표토·치환·잉여)',f10(R.disp),'㎥',`15톤 덤프 약 ${fmt(R.tDisp)}대`],
+  ['옹벽 필요 구간',R.wall>0.5?fmt(R.wall):'0','m',R.wall>0.5?`최고 약 ${R.wmax.toFixed(1)}m · ${dirWord(...R.wc)}측`:'법면 1:1.5로 처리 가능'],
+ ];
+ $('#kpis').innerHTML=K.map((k,i)=>`<div class="kpi${i===1?' hot':''}"><span>${k[0]}</span><b>${k[1]}<small>${k[2]}</small></b><i>${k[3]}</i></div>`).join('');
+ const L=LAY[P.eq];
+ const rows=[
+  ['표토 제거',R.strip,`면적 ${fmt(R.area)}㎡ × ${P.strip.toFixed(2)}m (사토 또는 완충녹지 복토)`],
+  ['부지 절토',R.cut,'계획고가 표토 제거 후 지반보다 낮은 곳'],
+  ['우수저류지 저류 용량',R.pvol,L.pondY?(P.pond>0?`깊이 ${P.pond.toFixed(1)}m, 사면 1:2. 원지반 굴착은 ${f10(R.pcut)}㎥이고 나머지는 그만큼 성토를 덜 함`:'저류지 없음'):'HD안은 남측 여유부 없음'],
+  ['부지 성토 (다짐 후)',R.fill,'진입로 포함'],
+  ['기초 하부 치환',R.rep,`기초 범위 ${fmt(R.parea)}㎡ × ${P.rep.toFixed(1)}m (굴착은 사토, 채움은 반입)`],
+  ['절토 유용',R.reuse,`본바닥 환산, 유용률 ${P.use}%`],
+  ['순 반입토',R.imp,`본바닥 (운반 ${f10(R.imp*P.Lf)}㎥, L=${P.Lf.toFixed(2)}), 15톤 덤프 약 ${fmt(R.tImp)}대`,1],
+  ['사토',R.disp,`15톤 덤프 약 ${fmt(R.tDisp)}대`,1],
+ ];
+ $('#vtab tbody').innerHTML=rows.map(r=>`<tr${r[3]?' class="sum"':''}><td>${r[0]}</td><td class="n">${f10(r[1])}㎥</td><td class="m">${r[2]}</td></tr>`).join('')+
+  `<tr><td>법면</td><td class="n">${fmt(R.slope)}㎡</td><td class="m">경계~울타리 1.5m 띠, 1:1.5 이내</td></tr>`+
+  `<tr><td>옹벽</td><td class="n">${fmt(R.wall)}m</td><td class="m">${R.wall>0.5?`높이 최고 약 ${R.wmax.toFixed(1)}m, 1.5m 띠에서 법면 불가`:'필요 구간 없음'}</td></tr>`+
+  `<tr><td>진입부 경사</td><td class="n${R.ramp>10?' warn':''}">${R.ramp.toFixed(1)}%</td><td class="m">출입구 계획고 ${fz(R.gz)} → 노면 ±0.00, 진입로 ${L.aLen.toFixed(1)}m (가정)</td></tr>`;
+ const tot=Math.max(R.need,R.cut+R.pcut+R.strip+R.rep,1);
+ const w=v=>(v/tot*100).toFixed(2)+'%';
+ $('#bal').innerHTML=`<div><div class="bl"><span>성토 소요 (본바닥 환산)</span><b>${f10(R.need)}㎥</b></div><div class="track"><span style="width:${w(R.reuse)};background:var(--fill2)"></span><span style="width:${w(R.imp)};background:var(--fill)"></span></div><div class="keys"><span><i style="background:var(--fill2)"></i>절토 유용 ${f10(R.reuse)}</span><span><i style="background:var(--fill)"></i>반입 ${f10(R.imp)}</span></div></div>
+ <div><div class="bl"><span>발생토</span><b>${f10(R.cut+R.pcut+R.strip+R.rep)}㎥</b></div><div class="track"><span style="width:${w(R.reuse)};background:var(--fill2)"></span><span style="width:${w(R.surplus)};background:var(--grey)"></span><span style="width:${w(R.strip)};background:var(--soil)"></span><span style="width:${w(R.rep)};background:var(--cut)"></span></div><div class="keys"><span><i style="background:var(--fill2)"></i>성토로 유용 ${f10(R.reuse)}</span><span><i style="background:var(--grey)"></i>잉여 절토 ${f10(R.surplus)}</span><span><i style="background:var(--soil)"></i>표토 ${f10(R.strip)}</span><span><i style="background:var(--cut)"></i>치환 굴착 ${f10(R.rep)}</span></div></div>`;
+ const combos=[['bloom','single','블룸 · 단일 평탄'],['bloom','two','블룸 · 2단'],['hd','single','HD · 단일 평탄'],['hd','two','HD · 2단']];
+ const res=combos.map(c=>{const q=Object.assign({},P,{eq:c[0],mode:c[1]});return compute(ctx(q,c[0]),false);});
+ const mx=Math.max(...res.map(r=>r.imp),1);
+ $('#cmp').innerHTML=combos.map((c,i)=>{const r=res[i],cur=c[0]===P.eq&&c[1]===P.mode;return `<div><div class="bl${cur?' cur':''}"><b>${c[2]}${cur?' (지금)':''}</b><span>반입 ${f10(r.imp)}㎥ · 사토 ${f10(r.disp)}㎥ · 옹벽 ${fmt(r.wall)}m</span></div><div class="track"><span style="width:${(r.imp/mx*100).toFixed(1)}%;background:${cur?'var(--fill)':'var(--fill2)'}"></span></div></div>`;}).join('');
+ $('#rampNote').innerHTML=`출입구 계획고 ${fz(R.gz)}, 진입부 경사 <b class="${R.ramp>10?'warn':''}">${R.ramp.toFixed(1)}%</b>${R.ramp>10?' (10% 초과: 계획고를 올리거나 진입로를 늘려야 합니다)':''}`;
+ $('#pondNote').textContent=L.pondY?'':'HD 배치는 남측 여유부가 없어 저류지를 둘 수 없습니다. 지하 저류조를 따로 검토하세요.';
+ $('#aN').textContent=fz(P.egN);$('#aS').textContent=fz(P.egS);
+}
+
+/* ---------- 컨트롤 ---------- */
+const RNG={fhN:v=>fz(v),fhS:v=>fz(v),grade:v=>v.toFixed(1)+'%',strip:v=>v.toFixed(2)+'m',rep:v=>v.toFixed(1)+'m',pond:v=>v.toFixed(1)+'m',egN:v=>fz(v),egS:v=>fz(v),C:v=>v.toFixed(2),Lf:v=>v.toFixed(2),use:v=>v+'%',ve:v=>'×'+v.toFixed(1),secPos:v=>v.toFixed(1)};
+function syncUI(){
+ for(const k in RNG){const el=$('#'+k);if(!el)continue;el.value=P[k];$('#'+k+'o').textContent=k==='secPos'?secPosText():RNG[k](+P[k]);}
+ for(const g of $$('.seg[data-k]'))for(const b of g.querySelectorAll('button'))b.setAttribute('aria-pressed',String(P[g.dataset.k]===b.dataset.v));
+ for(const b of $$('#stage button'))b.setAttribute('aria-pressed',String(+b.dataset.v===P.stage));
+ for(const k of ['heat','ghost','labels','sec'])$('#'+k).checked=!!P[k];
+ $('#fhSw').hidden=P.mode!=='two';
+ $('#fhNl').textContent=P.mode==='two'?'북측 단 계획고 (북단)':'계획고 (북단)';
+ $('#pond').disabled=!LAY[P.eq].pondY;
+ $('#legend').style.visibility=P.heat&&P.stage>=2?'visible':'hidden';
+ const sp=$('#secPos');if(P.secDir==='ew'){sp.min=15;sp.max=139;}else{sp.min=97;sp.max=149;}sp.value=P.secPos;
+ $('#secPosl').textContent=P.secDir==='ew'?'단면 위치 (북단에서)':'단면 위치 (서단에서)';
+}
+function secPosText(){return P.secDir==='ew'?`${(P.secPos-13).toFixed(1)}m`:`${(P.secPos-PXa).toFixed(1)}m`;}
+const push=()=>{hist.push(JSON.stringify(P));if(hist.length>60)hist.shift();};
+function setP(o,opt){push();Object.assign(P,o);onChange(opt||{});}
+
+let R=null,need3D=false,pend=0;
+function onChange(opt){
+ if(P.secDir==='ew')P.secPos=Math.min(139,Math.max(15,P.secPos));else P.secPos=Math.min(149,Math.max(97,P.secPos));
+ if(P.mode==='two'&&P.fhS>P.fhN)P.fhS=P.fhN;
+ syncUI();save();
+ if(!pend)pend=requestAnimationFrame(()=>{pend=0;run(opt);});
+}
+function run(opt){
+ calcEG();
+ R=compute(ctx(P),true);
+ texts(R);drawSection();
+ if(G)G.update(opt);
+}
+
+for(const g of $$('.seg[data-k]'))g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const o={};o[g.dataset.k]=b.dataset.v;if(g.dataset.k==='secDir')o.secPos=b.dataset.v==='ew'?80:122;setP(o);});
+for(const k in RNG){const el=$('#'+k);if(!el)continue;
+ el.addEventListener('pointerdown',push);el.addEventListener('keydown',push);
+ el.addEventListener('input',()=>{P[k]=+el.value;onChange({});});}
+for(const k of ['heat','ghost','labels','sec'])$('#'+k).addEventListener('change',e=>setP({[k]:e.target.checked}));
+$('#stage').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setP({stage:+b.dataset.v},{tween:true});});
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setP(Object.assign({},PRE[b.dataset.p]));});
+$('#reset').addEventListener('click',()=>setP(Object.assign({},DEF)));
+$('#undo').addEventListener('click',undo);
+function undo(){const s=hist.pop();if(!s)return;P=Object.assign({},DEF,JSON.parse(s));onChange({});}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo();}});
+
+/* ---------- 단면도 ---------- */
+const svg=$('#svg');let SEC=[],secMap=null;
+function drawSection(){
+ const W=Math.max(340,svg.clientWidth||600),H=330,ew=P.secDir==='ew',pos=P.secPos,S=ctx(P),L=S.L;
+ const a0=ew?88:6,a1=ew?158:148,pts=[];
+ for(let s=a0;s<=a1+1e-6;s+=0.25){
+  const x=ew?s:pos,y=ew?pos:s,b=bInfo(x,y),eg=egAt(x,y,P),ap=b.d<BAND?apronAt(x,y,S):null,site=b.d>=0||ap!==null;
+  const st=site?eg-P.strip:eg,ds=site?(ap!==null?ap:designAt(x,y,b.d,b.qx,b.qy,b.ix,b.iy,S)):eg;
+  pts.push({s,x,y,d:b.d,eg,st,ds,site,ap:ap!==null});
+ }
+ SEC=pts;
+ let zl=1e9,zh=-1e9;for(const p of pts){zl=Math.min(zl,p.st,p.ds,p.eg);zh=Math.max(zh,p.ds,p.eg);}
+ zl=Math.floor((zl-0.4)*2)/2;zh=Math.ceil((zh+0.6)*2)/2;
+ const pl=52,pr=14,pt=30,pb=44,pw=W-pl-pr,ph=H-pt-pb;
+ const X=s=>pl+(s-a0)/(a1-a0)*pw,Y=z=>pt+(zh-z)/(zh-zl)*ph;
+ secMap={X,Y,a0,a1,pl,pw};
+ const ve=(ph/(zh-zl))/(pw/(a1-a0));
+ let g='';
+ for(let z=zl;z<=zh+1e-6;z+=0.5)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(z)}" y2="${Y(z)}" stroke="var(--rule)" stroke-width="1"/><text x="${pl-6}" y="${Y(z)+4}" text-anchor="end">${fz(z)}</text>`;
+ const base=ew?PXa:13;
+ for(let v=Math.ceil((a0-base)/10)*10;base+v<=a1;v+=10){const s=base+v;g+=`<line x1="${X(s)}" x2="${X(s)}" y1="${H-pb}" y2="${H-pb+5}" stroke="var(--mute)"/><text x="${X(s)}" y="${H-pb+18}" text-anchor="middle">${Math.abs(v)}m</text>`;}
+ let pf='',pc='',ps='',fm={v:0},cm={v:0};
+ for(let i=0;i<pts.length-1;i++){const p=pts[i];if(!p.site)continue;const x0=X(p.s).toFixed(1),w=(X(pts[i+1].s)-X(p.s)+0.6).toFixed(1);
+  if(P.strip>0)ps+=`M${x0} ${Y(p.eg).toFixed(1)}h${w}V${Y(p.st).toFixed(1)}h-${w}Z`;
+  const dz=p.ds-p.st;
+  if(dz>0.005){pf+=`M${x0} ${Y(p.ds).toFixed(1)}h${w}V${Y(p.st).toFixed(1)}h-${w}Z`;if(dz>fm.v)fm={v:dz,p};}
+  else if(dz<-0.005){pc+=`M${x0} ${Y(p.st).toFixed(1)}h${w}V${Y(p.ds).toFixed(1)}h-${w}Z`;if(-dz>cm.v)cm={v:-dz,p};}
+ }
+ g+=`<path d="${ps}" fill="var(--soil)" opacity=".55"/><path d="${pf}" fill="var(--fill)" opacity=".8"/><path d="${pc}" fill="var(--cut)" opacity=".85"/>`;
+ const line=k=>pts.map((p,i)=>(i?'L':'M')+X(p.s).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');
+ g+=`<path d="${line('eg')}" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+ g+=`<path d="${line('ds')}" fill="none" stroke="var(--ink)" stroke-width="2.6"/>`;
+ // 기초
+ const its=D[P.eq].items.filter(it=>HEAVY[P.eq].includes(it[0])||it[0]==='gov2');let fl=0;
+ for(const it of its){const [x0,y0,x1,y1]=it.slice(2,6);let s0,s1;
+  if(ew){if(pos<y0||pos>y1)continue;s0=x0;s1=x1;}else{if(pos<x0||pos>x1)continue;s0=y0;s1=y1;}
+  const zm=fgYard(ew?pos:(y0+y1)/2,S);const yy=Y(zm);
+  g+=`<rect x="${X(s0)}" y="${yy-7}" width="${Math.max(2,X(s1)-X(s0))}" height="6" fill="var(--grey)"/>`;
+  if(!fl){g+=`<text x="${(X(s0)+X(s1))/2}" y="${yy-12}" text-anchor="middle">기초</text>`;fl=1;}
+ }
+ // 경계·울타리
+ const tags=[];
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];
+  if((a.d>=0)!==(b.d>=0)){const I=a.d>=0?a:b,O=a.d>=0?b:a;tags.push([b.s,'경계',!a.ap&&!b.ap&&Math.abs(I.ds-O.eg)>0.95]);}
+  if((a.d>=BAND)!==(b.d>=BAND))tags.push([b.s,'울타리',0]);}
+ let lastX=-99,row=0;
+ for(const t of tags){const x=X(t[0]);row=x-lastX<46?1-row:0;lastX=x;
+  g+=`<line x1="${x}" x2="${x}" y1="${pt}" y2="${H-pb}" stroke="var(--mute)" stroke-dasharray="2 3"/><text x="${x}" y="${pt-16+row*13}" text-anchor="middle">${t[1]}</text>`;}
+ // 옹벽 (경계에서 높이 차 1.0m 초과)
+ for(const t of tags)if(t[1]==='경계'&&t[2]){const p=pts.reduce((m,q)=>Math.abs(q.s-t[0])<Math.abs(m.s-t[0])?q:m);const lo=Math.min(p.eg,p.ds)-0.2,hi=Math.max(p.eg,p.ds,fgYard(p.y,S))+0.15;g+=`<rect x="${X(t[0])-3}" y="${Y(hi)}" width="6" height="${Y(lo)-Y(hi)}" fill="var(--ink)"/><text class="lbl" x="${X(t[0])}" y="${Y(hi)-6}" text-anchor="middle">옹벽</text>`;}
+ const mid=(f)=>{const q=pts.filter(f);return q.length?q[Math.floor(q.length/2)]:null;};
+ if(fm.v>0.05){const p=mid(q=>q.site&&q.ds-q.st>0.005),inside=Y(p.st)-Y(p.ds)>22;g+=`<text class="lbl" x="${X(p.s)}" y="${inside?(Y(p.ds)+Y(p.st))/2+5:Y(p.st)+16}" text-anchor="middle" style="fill:${inside?'var(--bg)':'var(--fill)'}">성토 최대 ${fm.v.toFixed(2)}m</text>`;}
+ if(cm.v>0.05){const p=mid(q=>q.site&&q.ds-q.st<-0.005),inside=Y(p.ds)-Y(p.st)>22;g+=`<text class="lbl" x="${X(p.s)}" y="${inside?(Y(p.ds)+Y(p.st))/2+5:Y(p.ds)+16}" text-anchor="middle" style="fill:${inside?'var(--bg)':'var(--cut)'}">절토 최대 ${cm.v.toFixed(2)}m</text>`;}
+ const lp=pts[2],rp=pts[pts.length-3];
+ g+=`<text x="${pl}" y="${H-4}">← ${ew?'서':'북'}</text><text x="${W-pr}" y="${H-4}" text-anchor="end">${ew?'동':'남'} →</text>`;
+ $('#secNote').textContent=`점선은 현황 지반(가정), 굵은 실선은 계획고, 갈색은 걷어 내는 표토입니다. 높이 단위 m, 진광로 노면 ±0.00, 수직 ${ve.toFixed(1)}배 과장.`;
+ g+=`<line id="hov" x1="0" x2="0" y1="${pt}" y2="${H-pb}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/><circle id="hovc" r="4" fill="var(--ink)" visibility="hidden"/>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+ $('#secTitle').textContent=ew?`동서 횡단 · 북단에서 ${(pos-13).toFixed(1)}m`:`남북 종단 · 서단에서 ${(pos-PXa).toFixed(1)}m`;
+}
+svg.addEventListener('pointermove',e=>{
+ if(!secMap||!SEC.length)return;const r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)*(svg.viewBox.baseVal.width/r.width);
+ const s=secMap.a0+(vx-secMap.pl)/secMap.pw*(secMap.a1-secMap.a0);if(s<secMap.a0||s>secMap.a1)return;
+ const p=SEC[Math.max(0,Math.min(SEC.length-1,Math.round((s-secMap.a0)/0.25)))];
+ const hv=$('#hov'),hc=$('#hovc');hv.setAttribute('x1',secMap.X(p.s));hv.setAttribute('x2',secMap.X(p.s));hv.setAttribute('visibility','visible');
+ hc.setAttribute('cx',secMap.X(p.s));hc.setAttribute('cy',secMap.Y(p.ds));hc.setAttribute('visibility','visible');
+ const dz=p.ds-p.st,where=p.d>=BAND?'울타리 안':p.d>=0?'경계~울타리 띠':p.ap?'진입로':'사업 범위 밖';
+ $('#readout').textContent=`${where} · 현황 ${fz(p.eg)} · ${p.site?`표토 제거 후 ${fz(p.st)} · 계획 ${fz(p.ds)} · ${dz>=0?'성토':'절토'} ${Math.abs(dz).toFixed(2)}m`:'손대지 않음'}`;
+});
+new ResizeObserver(()=>{if(R)drawSection();}).observe(svg);
+
+/* ---------- 3D ---------- */
+let G=null;
+function init3D(){
+ const T=window.THREE;
+ if(!T||!T.OrbitControls){$('#msg').textContent='3D 라이브러리를 불러오지 못했습니다. 아래 단면과 토량표는 그대로 볼 수 있습니다.';return null;}
+ const view=$('#view'),labs=$('#labs');
+ let ren;try{ren=new T.WebGLRenderer({antialias:true,alpha:true});}catch(e){$('#msg').textContent='이 기기에서 WebGL을 쓸 수 없어 3D를 표시하지 못했습니다.';return null;}
+ $('#msg').remove();
+ ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ view.insertBefore(ren.domElement,labs);
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,1,3000);
+ const ctl=new T.OrbitControls(cam,ren.domElement);ctl.maxPolarAngle=Math.PI*0.495;ctl.minDistance=20;ctl.maxDistance=600;ctl.target.set(0,0,0);
+ scene.add(new T.HemisphereLight(0xffffff,0x8d8370,0.62));
+ const sun=new T.DirectionalLight(0xffffff,0.72);sun.position.set(-70,120,90);sun.castShadow=true;
+ Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:10,far:400});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;scene.add(sun);
+ // 지형
+ const POS=new Float32Array(N*3),COL=new Float32Array(N*3),idx=new Uint32Array((NX-1)*(NY-1)*6);
+ for(let i=0;i<N;i++){POS[i*3]=GX[i]-OX;POS[i*3+2]=GY[i]-OY;}
+ let q=0;for(let j=0;j<NY-1;j++)for(let i=0;i<NX-1;i++){const a=j*NX+i,b=a+1,c=a+NX,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d;}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(POS,3));geo.setAttribute('color',new T.BufferAttribute(COL,3));geo.setIndex(new T.BufferAttribute(idx,1));
+ const terr=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true}));terr.receiveShadow=true;scene.add(terr);
+ // 단면 받침 (흙 옆면)
+ const per=[];for(let i=0;i<NX;i++)per.push(i);for(let j=1;j<NY;j++)per.push(j*NX+NX-1);for(let i=NX-2;i>=0;i--)per.push((NY-1)*NX+i);for(let j=NY-2;j>0;j--)per.push(j*NX);per.push(0);
+ const SK=new Float32Array(per.length*6),ski=[];for(let i=0;i<per.length-1;i++){const a=i*2;ski.push(a,a+1,a+2,a+2,a+1,a+3);}
+ const skg=new T.BufferGeometry();skg.setAttribute('position',new T.BufferAttribute(SK,3));skg.setIndex(ski);
+ scene.add(new T.Mesh(skg,new T.MeshLambertMaterial({color:0x7d5f45,side:T.DoubleSide})));
+ // 도로 차선
+ const lane=new T.Group();scene.add(lane);
+ const mW=new T.MeshBasicMaterial({color:0xf2f2f2}),mY=new T.MeshBasicMaterial({color:0xf0c419});
+ const ang=Math.atan2(-RU[1],RU[0]);
+ for(let t=-70;t<150;t+=7)for(const [s,m,len] of [[5,mW,3.5],[15,mW,3.5],[9.85,mY,7],[10.15,mY,7]]){
+  if(m===mY&&(t%7))continue;const b=new T.Mesh(new T.BoxGeometry(len,0.02,0.15),m);
+  const x=R0[0]+RN[0]*s+RU[0]*t,y=R0[1]+RN[1]*s+RU[1]*t;if(y<Y0+2||y>Y0+(NY-1)*h-2)continue;b.position.set(x-OX,0.02,y-OY);b.rotation.y=ang;lane.add(b);}
+ // 수목 (서측 수목지)
+ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+ const TR=[];for(let n=0;n<600&&TR.length<150;n++){const y=20+rnd()*112,x=XW(y)-4-rnd()*34;if(x<X0+2)continue;if(mound(x,y)<0.6)continue;TR.push([x,y,0.8+rnd()*0.6]);}
+ const tg=new T.ConeGeometry(1.7,6,7);tg.translate(0,3,0);
+ const trees=new T.InstancedMesh(tg,new T.MeshLambertMaterial({color:0x3f5a36}),TR.length);trees.castShadow=true;trees.frustumCulled=false;scene.add(trees);
+ const dm=new T.Object3D();
+ // 현황 격자
+ const ghost=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x1b1b1b,transparent:true,opacity:0.45}));scene.add(ghost);
+ // 단면판
+ const secM=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xffe600,transparent:true,opacity:0.28,side:T.DoubleSide,depthWrite:false}));scene.add(secM);
+ const secE=new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(1,1)),new T.LineBasicMaterial({color:0xb09d00}));secM.add(secE);
+ // 설비
+ const equip=new T.Group(),walls=new T.Group(),fence=new T.Group();scene.add(equip,walls,fence);
+ const BX=new T.BoxGeometry(1,1,1),EGd=new T.EdgesGeometry(BX),CY=new T.CylinderGeometry(0.5,0.5,1,16);
+ const MC={};const mat=c=>MC[c]||(MC[c]=new T.MeshLambertMaterial({color:c}));
+ const edgeM=new T.LineBasicMaterial({color:0x2a2a2a,transparent:true,opacity:0.35});
+ function box(gr,x0,y0,x1,y1,z0,hh,c,edge){const m=new T.Mesh(BX,mat(c));m.scale.set(x1-x0,hh,y1-y0);m.position.set((x0+x1)/2-OX,z0+hh/2,(y0+y1)/2-OY);m.castShadow=true;m.receiveShadow=true;gr.add(m);if(edge!==false){const e=new T.LineSegments(EGd,edgeM);e.scale.copy(m.scale);e.position.copy(m.position);gr.add(e);}return m;}
+ function cyl(gr,x,y,z0,r,hh,c){const m=new T.Mesh(CY,mat(c));m.scale.set(r*2,hh,r*2);m.position.set(x-OX,z0+hh/2,y-OY);m.castShadow=true;gr.add(m);}
+ function flat(gr,pts,S,lift,c){const v=pts.map(p=>new T.Vector2(p[0],p[1]));const tri=T.ShapeUtils.triangulateShape(v,[]);const pos=[];
+  for(const t of tri)for(const k of t){const p=pts[k];pos.push(p[0]-OX,fgYard(p[1],S)*P.ve+lift,p[1]-OY);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c,side:T.DoubleSide}));m.receiveShadow=true;gr.add(m);}
+ function clear(gr){for(const c of [...gr.children]){gr.remove(c);if(c.geometry&&c.geometry!==BX&&c.geometry!==EGd&&c.geometry!==CY)c.geometry.dispose();if(c.material&&!Object.values(MC).includes(c.material)&&c.material!==edgeM)c.material.dispose();}}
+ function buildEquip(S){
+  clear(equip);const ve=P.ve,L=S.L,its=D[P.eq].items;
+  const zb=it=>fgYard((it[3]+it[5])/2,S)*ve;
+  flat(equip,L.road,S,0.06,0x55575b);
+  for(const it of its){const [k,,x0,y0,x1,y1,u]=it,z=zb(it);
+   if(k==='park'){flat(equip,[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],S,0.07,0x6a6c70);for(const xx of [x0+2.5])box(equip,xx-0.06,y0+0.3,xx+0.06,y1-0.3,fgYard((y0+y1)/2,S)*ve+0.08,0.01,0xeeeeee,false);continue;}
+   if(k==='pad'){box(equip,x0,y0,x1,y1,z-0.05,0.3,0xc8c6bf);const n=u===4?2:1,ul=(y1-y0)/n;
+    for(let a=0;a<n;a++)for(let b=0;b<2;b++){const ux0=x0+0.05+b*1.3,uy0=y0+a*ul+0.06;box(equip,ux0,uy0,ux0+1.2,uy0+ul-0.12,z+0.25,2.0,0xeceeef);box(equip,ux0+0.15,uy0+0.6,ux0+1.05,uy0+ul-0.72,z+2.25,0.06,0x59636d,false);}continue;}
+   if(k==='mod'){box(equip,x0-0.1,y0-0.1,x1+0.1,y1+0.1,z-0.05,0.3,0xc8c6bf,false);box(equip,x0,y0,x1,y1,z+0.25,3.0,0xe4e9e7);box(equip,x0+0.3,y0+0.8,x1-0.3,y1-0.8,z+3.25,0.08,0x4f6b66,false);continue;}
+   if(k==='des'){box(equip,x0,y0,x1,y1,z-0.05,0.25,0xc8c6bf,false);cyl(equip,(x0+x1)/2,(y0+y1)/2,z+0.2,0.95,2.6,0xe2892e);continue;}
+   if(k==='wdm'){box(equip,x0,y0,x1,y1,z-0.05,2.35,0x8cc4bd);continue;}
+   if(k==='gov1'||k==='gov2'){box(equip,x0,y0,x1,y1,z-0.05,k==='gov1'?1.8:1.6,0xe8892b);continue;}
+   if(k==='bldg'){box(equip,x0,y0,x1,y1,z-0.05,3.1,0xb7bbc0);box(equip,x0-0.2,y0-0.2,x1+0.2,y1+0.2,z+3.05,0.18,0x5f656b,false);continue;}
+   if(k==='elec'){box(equip,x0,y0,x1,y1,z-0.05,0.2,0xc8c6bf,false);const cx=(x0+x1)/2;
+    box(equip,cx-2,y0+1.2,cx+2,y0+5.2,z+0.15,2.6,0x8c86a8);box(equip,cx-2,y0+7,cx+2,y0+11,z+0.15,2.6,0x8c86a8);box(equip,cx-1.4,y0+13,cx+1.4,y1-1.2,z+0.15,2.4,0xb3afc9);continue;}
+   if(k==='bop'){box(equip,x0,y0,x1,y1,z-0.05,0.2,0xc8c6bf,false);const cx=(x0+x1)/2;
+    box(equip,cx-2.2,y0+1,cx+2.2,y0+6,z+0.15,2.6,0x8c86a8);box(equip,cx-1.6,y0+7,cx+1.6,y0+13,z+0.15,2.4,0xb3afc9);box(equip,cx-2.4,y0+14,cx+2.4,y0+17.5,z+0.15,1.7,0xe8892b);
+    for(const dx of [-1.6,0,1.6])cyl(equip,cx+dx,y0+19.4,z+0.15,0.5,2.2,0xd9dde0);box(equip,cx-1.5,y0+21.5,cx+1.5,y1-0.6,z+0.15,3.0,0xb7bbc0);continue;}
+  }
+ }
+ function buildFence(S){
+  clear(fence);const F=D.fence,g=LAY[P.eq].gate,ve=P.ve,pos=[],ix=[],posts=[];
+  const near=p=>Math.hypot(p[0]-g[0],p[1]-g[1])<3.6;
+  for(let i=0;i<F.length;i++){const a=F[i],b=F[(i+1)%F.length];if(near(a)||near(b))continue;
+   const za=fgYard(a[1],S)*ve,zb=fgYard(b[1],S)*ve,o=pos.length/3;
+   pos.push(a[0]-OX,za,a[1]-OY,a[0]-OX,za+1.8,a[1]-OY,b[0]-OX,zb,b[1]-OY,b[0]-OX,zb+1.8,b[1]-OY);ix.push(o,o+1,o+2,o+2,o+1,o+3);
+   const L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=0;t<L;t+=3){const x=a[0]+(b[0]-a[0])*t/L,y=a[1]+(b[1]-a[1])*t/L;posts.push([x,y]);}}
+  const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(pos,3));fg.setIndex(ix);
+  fence.add(new T.Mesh(fg,new T.MeshBasicMaterial({color:0x2b2b2b,transparent:true,opacity:0.16,side:T.DoubleSide,depthWrite:false})));
+  for(const [x,y] of posts)box(fence,x-0.04,y-0.04,x+0.04,y+0.04,fgYard(y,S)*ve,1.85,0x3a3a3a,false);
+ }
+ function buildWalls(){
+  clear(walls);if(!R)return;const ve=P.ve;
+  for(const {b,fF,eB} of R.segs){const lo=Math.min(fF,eB)*ve-0.3,hi=Math.max(fF,eB)*ve+0.25;
+   const m=new T.Mesh(BX,mat(0xb9b7ae));m.scale.set(b.len+0.05,hi-lo,0.3);m.position.set(b.qx+b.nx*0.15-OX,(lo+hi)/2,b.qy+b.ny*0.15-OY);m.rotation.y=Math.atan2(-b.ty,b.tx);m.castShadow=true;walls.add(m);}
+ }
+ function buildGhost(){
+  const ve=P.ve,pos=[],st=4;
+  for(let j=0;j<NY;j+=st)for(let i=0;i<NX;i+=st){const a=j*NX+i;if(DB[a]<0)continue;
+   for(const nb of [[i+st,j],[i,j+st]]){if(nb[0]>=NX||nb[1]>=NY)continue;const b=nb[1]*NX+nb[0];if(DB[b]<0)continue;pos.push(GX[a]-OX,EG[a]*ve+0.03,GY[a]-OY,GX[b]-OX,EG[b]*ve+0.03,GY[b]-OY);}}
+  ghost.geometry.dispose();ghost.geometry=new T.BufferGeometry();ghost.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ }
+ // 이름표
+ let LB=[];
+ function lab(text,x,y,z,cls){const el=document.createElement('div');el.className='lab '+(cls||'');el.textContent=text;labs.appendChild(el);LB.push({el,x,y,z});}
+ function buildLabels(S){
+  labs.innerHTML='';LB=[];if(!P.labels)return;const ve=P.ve,z=y=>fgYard(y,S)*ve;
+  lab('N ↑',PL[0][0]+0.5,PYa-9,1+P.egN*ve,'n');
+  lab('진광로 4차로 (위치 개략)',R0[0]+RN[0]*10+RU[0]*-8,R0[1]+RN[1]*10+RU[1]*-8,0.4);
+  lab('수목지·분묘 구역 (사업 제외)',XW(60)-16,60,mound(XW(60)-16,60)*ve+7);
+  if(P.stage<3){const e=egAt(122,40,P);lab(P.stage===0?'논 (경작 중)':P.stage===1?'표토 제거면':'정지면',122,40,(P.stage===2?z(40):(e-(P.stage===1?P.strip:0))*ve)+0.8,'k');}
+  if(P.stage===3){
+   if(P.eq==='bloom'){lab('북측 블록 16대',122,52,z(52)+3,'k');lab('남측 블록 14대',121,79,z(79)+3,'k');lab('옥외 전기설비',138.7,46,z(46)+3.2);lab('제어동',136,72,z(72)+3.8);}
+   else{lab('HD 모듈 북측',117,44,z(44)+3.9,'k');lab('HD 모듈 남측',114,104,z(104)+3.9,'k');lab('전기·정압·제어',129.6,84,z(84)+3.6);}
+  }
+  const g=S.L.gate;if(P.stage>=2)lab('출입구 W7m',g[0]+2.5,g[1],0.3);
+  if(P.stage>=2&&S.L.pondY&&P.pond>0)lab(`우수저류지 깊이 ${P.pond.toFixed(1)}m`,119,117,z(117)+0.6);
+  if(P.stage>=2){lab(`계획고 ${fz(fgYard(30,S))}`,108,30,z(30)+0.5);if(P.mode==='two')lab(`남측 단 ${fz(fgYard(S.L.roadY+8,S))}`,108,S.L.roadY+14,z(S.L.roadY+14)+0.5);}
+  if(P.stage>=2&&R&&R.wall>0.5)lab(`옹벽 약 ${fmt(R.wall)}m · 높이 ≤${R.wmax.toFixed(1)}m`,R.wc[0],R.wc[1],Math.max(...R.segs.map(s=>Math.max(s.fF,s.eB)))*ve+1.5,'w');
+ }
+ const V=new T.Vector3();
+ function placeLabels(){const w=view.clientWidth,hh=view.clientHeight;
+  for(const l of LB){V.set(l.x-OX,l.z,l.y-OY).project(cam);const vis=V.z<1&&V.x>-1.1&&V.x<1.1&&V.y>-1.1&&V.y<1.1;l.el.style.display=vis?'':'none';if(vis)l.el.style.transform=`translate(${((V.x+1)/2*w).toFixed(1)}px,${((1-V.y)/2*hh).toFixed(1)}px) translate(-50%,-100%)`;}}
+ // 높이·색
+ const DISP=new Float32Array(N);
+ function target(stage){const H=new Float32Array(N);for(let i=0;i<N;i++){const k=KIND[i];H[i]=k===0||stage===0?EG[i]:stage===1?ST[i]:DS[i];}return H;}
+ const FS=[[0,236,233,225],[0.5,170,201,232],[1,92,145,208],[1.6,37,88,166],[2.4,20,50,110]],CS=[[0,236,233,225],[0.5,244,186,156],[1,226,114,76],[1.6,180,54,32],[2.4,112,28,14]];
+ function heat(dz,o){const S=dz>=0?FS:CS,v=Math.min(2.4,Math.abs(dz));let j=1;while(j<S.length-1&&S[j][0]<v)j++;const a=S[j-1],b=S[j],t=(v-a[0])/(b[0]-a[0]);for(let c=1;c<4;c++)COL[o+c-1]=(a[c]+(b[c]-a[c])*t)/255;}
+ function paint(){
+  const st=P.stage;
+  for(let i=0;i<N;i++){const o=i*3,k=KIND[i];
+   if(k===0){COL[o]=CTX[o];COL[o+1]=CTX[o+1];COL[o+2]=CTX[o+2];continue;}
+   let c;
+   if(st===0)c=RID[i]?[0.55,0.49,0.35]:TER[i]%2?[0.72,0.65,0.47]:[0.69,0.62,0.44];
+   else if(st===1)c=[0.6,0.47,0.34];
+   else if(P.heat){heat(DS[i]-ST[i],o);continue;}
+   else{const f=FLAG[i];c=f===3?[0.45,0.63,0.74]:f===2?[0.35,0.36,0.38]:f===1?[0.6,0.67,0.45]:[0.8,0.79,0.75];}
+   COL[o]=c[0];COL[o+1]=c[1];COL[o+2]=c[2];}
+  geo.attributes.color.needsUpdate=true;
+ }
+ function setH(H){const ve=P.ve;for(let i=0;i<N;i++)POS[i*3+1]=H[i]*ve;geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
+  for(let i=0;i<per.length;i++){const k=per[i],x=POS[k*3],y=POS[k*3+1],z=POS[k*3+2],o=i*6;SK[o]=x;SK[o+1]=y;SK[o+2]=z;SK[o+3]=x;SK[o+4]=-4*ve-2;SK[o+5]=z;}
+  skg.attributes.position.needsUpdate=true;skg.computeVertexNormals();skg.computeBoundingSphere();
+  for(let n=0;n<TR.length;n++){const [x,y,s]=TR[n];dm.position.set(x-OX,egAt(x,y,P)*ve-0.2,y-OY);dm.scale.set(s,s,s);dm.updateMatrix();trees.setMatrixAt(n,dm.matrix);}trees.instanceMatrix.needsUpdate=true;}
+ function secPlane(){secM.visible=P.sec;if(!P.sec)return;const ve=P.ve,hh=4.5*ve+3,cz=(-1.2)*ve;
+  if(P.secDir==='ew'){secM.scale.set(74,hh,1);secM.rotation.set(0,0,0);secM.position.set(123-OX,cz,P.secPos-OY);}
+  else{secM.scale.set(146,hh,1);secM.rotation.set(0,Math.PI/2,0);secM.position.set(P.secPos-OX,cz,77-OY);}}
+ let tw=null,lastVE=P.ve,lastStage=P.stage;
+ const RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function update(opt){
+  const S=ctx(P);
+  const H=target(P.stage);
+  paint();
+  if(opt&&opt.tween&&!RM&&P.ve===lastVE){const from=DISP.slice(),t0=performance.now();equip.visible=false;fence.visible=false;
+   tw=()=>{const t=Math.min(1,(performance.now()-t0)/750),e=t<0.5?2*t*t:1-((-2*t+2)**2)/2;for(let i=0;i<N;i++)DISP[i]=from[i]+(H[i]-from[i])*e;setH(DISP);
+    if(t>=1){tw=null;equip.visible=fence.visible=P.stage===3;}};
+  }else{DISP.set(H);setH(DISP);tw=null;equip.visible=fence.visible=P.stage===3;}
+  lastVE=P.ve;lastStage=P.stage;
+  buildEquip(S);buildFence(S);buildWalls();walls.visible=P.stage>=2;
+  buildGhost();ghost.visible=P.ghost&&P.stage>=2;
+  if(tw){equip.visible=false;fence.visible=false;}
+  secPlane();buildLabels(S);req();
+ }
+ let rq=0;function req(){if(!rq)rq=requestAnimationFrame(frame);}
+ function frame(){rq=0;if(tw){tw();rq=requestAnimationFrame(frame);}ren.render(scene,cam);placeLabels();}
+ ctl.addEventListener('change',req);
+ function size(){const w=view.clientWidth,hh=view.clientHeight;ren.setSize(w,hh,false);cam.aspect=w/hh;cam.updateProjectionMatrix();req();}
+ const ro3=new ResizeObserver(size);ro3.observe(view);
+ const CAMS={bird:[62,72,90],top:[0,215,0.1],south:[0,36,150],east:[150,34,-4]};
+ function camTo(k){const c=CAMS[k],ar=view.clientWidth/Math.max(1,view.clientHeight),f=ar<1.25?Math.min(2.2,1.15/ar):1;cam.position.set(c[0]*f,c[1]*f,c[2]*f);ctl.target.set(k==='top'?0:2,0,k==='top'?0:4);ctl.update();for(const b of $$('[data-cam]'))b.setAttribute('aria-pressed',String(b.dataset.cam===k));req();}
+ $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>camTo(b.dataset.cam)));
+ ctl.addEventListener('start',()=>{for(const b of $$('[data-cam]'))b.setAttribute('aria-pressed','false');});
+ camTo('bird');
+ // 지형을 눌러 단면 위치 지정
+ const rc=new T.Raycaster(),mv=new T.Vector2();let down=null;
+ ren.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+ ren.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;down=null;
+  const r=ren.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);rc.setFromCamera(mv,cam);
+  const hit=rc.intersectObject(terr,false)[0];if(!hit)return;const x=hit.point.x+OX,y=hit.point.z+OY;
+  setP({sec:true,secPos:+(P.secDir==='ew'?y:x).toFixed(1)});});
+ size();
+ return {update};
+}
+syncUI();
+calcEG();
+R=compute(ctx(P),true);texts(R);drawSection();
+G=init3D();
+if(G)G.update({});
+}
+</script>
+</body>
+</html>
